@@ -31,6 +31,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #log{flex:1;min-height:0;overflow-y:auto;padding:4px 8px;overscroll-behavior:contain}
 .m{padding:3px 0;overflow-wrap:anywhere}
 .u{font-weight:700}.me{font-style:italic}
+.alert{background:#241a3d;border-left:4px solid var(--tw);border-radius:6px;padding:6px 8px;margin:4px 0}
+.alert.raid{background:#3a2412;border-left-color:var(--sv)}
+.alert.gift{background:#10302a;border-left-color:#34d399}
+.alert div{margin-top:2px;color:var(--muted)}
 img.e{height:1.5em;vertical-align:middle;margin:-2px 1px}
 iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
 .empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:16px}
@@ -117,6 +121,8 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
   function twLine(ws,l){
     if(l.indexOf("PING")===0){ws.send("PONG :tmi.twitch.tv");return}
     if(l.indexOf(" JOIN #")>-1){status("#"+tw.chan+" conectado","ok");return}
+    var n=/^@(\S+) :tmi\.twitch\.tv USERNOTICE #\S+(?: :(.*))?$/.exec(l);
+    if(n){twNotice(n[1],n[2]);return}
     var r=/^@(\S+) :([^!]+)![^ ]+ PRIVMSG #\S+ :(.*)$/.exec(l);if(!r)return;
     var tg={};r[1].split(";").forEach(function(kv){var i=kv.indexOf("=");tg[kv.slice(0,i)]=kv.slice(i+1)});
     var text=r[3],action=false,a=/^\u0001ACTION (.*)\u0001$/.exec(text);if(a){text=a[1];action=true}
@@ -132,7 +138,24 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
       parts.push({img:"https://static-cdn.jtvnw.net/emoticons/v2/"+k.id+"/default/dark/2.0"});pos=k.b+1;
     });
     if(pos<ch.length)parts.push({t:ch.slice(pos).join("")});
+    if(tg.bits)parts.unshift({t:"\uD83D\uDC8E "+tg.bits+" bits \u00B7 "});
     show({user:tg["display-name"]||r[2],color:tg.color,action:action,parts:parts});
+  }
+
+  /* Alertas de Twitch: subs, resubs, regalos y raids */
+  var ICON={sub:"\u2B50",resub:"\u2B50",subgift:"\uD83C\uDF81",submysterygift:"\uD83C\uDF81",anonsubgift:"\uD83C\uDF81",giftpaidupgrade:"\uD83C\uDF81",anongiftpaidupgrade:"\uD83C\uDF81",raid:"\uD83D\uDE80"};
+  function twNotice(rawTags,userMsg){
+    var tg={};rawTags.split(";").forEach(function(kv){var i=kv.indexOf("=");tg[kv.slice(0,i)]=kv.slice(i+1)});
+    var id=tg["msg-id"];if(!ICON[id])return;
+    var sys=(tg["system-msg"]||"").replace(/\\s/g," ").replace(/\\:/g,";").replace(/\\\\/g,"\\");
+    if(!sys)sys=(tg["display-name"]||"Alguien")+" "+id;
+    var d=document.createElement("div");
+    d.className="m alert"+(id==="raid"?" raid":(id.indexOf("gift")>-1?" gift":""));
+    var b=document.createElement("b");b.textContent=ICON[id]+" "+sys;d.appendChild(b);
+    if(userMsg){var x=document.createElement("div");x.textContent=userMsg;d.appendChild(x)}
+    log.appendChild(d);
+    while(log.children.length>MAX)log.removeChild(log.firstChild);
+    if(stick)log.scrollTop=log.scrollHeight;
   }
 
   /* Starvios: la página de chat que da la URL de OBS */
