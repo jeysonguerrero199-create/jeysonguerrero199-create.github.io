@@ -35,7 +35,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .alert.raid{background:#3a2412;border-left-color:var(--sv)}
 .alert.gift{background:#10302a;border-left-color:#34d399}
 .alert div{margin-top:2px;color:var(--muted)}
-#pA{flex:.7}
+.tm{color:var(--muted);font-size:.75em;margin-right:5px}
+.opts label{display:flex;gap:10px;align-items:center;margin:6px 0;color:var(--text);font-size:15px}
+.opts input{flex:none;width:20px;height:20px;padding:0;margin:0}
+body.no-time .tm,body.no-badges .bd,body.no-badges .bt,body.no-alerts .alert,body.no-viewers #tv,body.no-uptime #tu{display:none}
 img.bd{height:1.1em;vertical-align:-0.2em;margin-right:3px}
 .bt{margin-right:3px;font-size:.9em}
 img.e{height:1.5em;vertical-align:middle;margin:-2px 1px}
@@ -47,7 +50,7 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
 <body>
 <header>
   <div class="row">
-    <button id="mS" class="on">Dividido</button><button id="mT">Twitch</button><button id="mV" class="sv">Starvios</button><button id="mA">Actividad</button>
+    <button id="mS" class="on">Dividido</button><button id="mT">Twitch</button><button id="mV" class="sv">Starvios</button>
     <button id="a1">A-</button><button id="a2">A+</button>
   </div>
   <details id="cfg"><summary>Ajustes</summary>
@@ -55,22 +58,19 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
     <input id="twu" placeholder="tucanal" autocapitalize="none" autocomplete="off">
     <label for="svu">URL del chat de Starvios (la de OBS)</label>
     <input id="svu" placeholder="https://..." autocapitalize="none" autocomplete="off">
+    <label>Mostrar</label><div id="opts" class="opts"></div>
     <div class="row" style="margin-top:8px"><button id="save">Guardar y cargar</button><button id="clear">Borrar datos</button></div>
     <p class="note">Todo se guarda solo en este dispositivo. La URL de Starvios lleva una clave privada: no la compartas.</p>
   </details>
 </header>
 <main>
   <section class="pane" id="pT">
-    <div class="bar"><b class="tw">Twitch</b><span id="tv" style="color:var(--muted);font-size:12px"></span><span id="st">Sin conectar</span></div>
+    <div class="bar"><b class="tw">Twitch</b><span id="tv" style="color:var(--muted);font-size:12px"></span><span id="tu" style="color:var(--muted);font-size:12px"></span><span id="st">Sin conectar</span></div>
     <div id="log"></div>
   </section>
   <section class="pane" id="pV">
     <div class="bar"><b class="sv">Starvios</b><span class="row"><button id="rV">Recargar</button><a id="oV" target="_blank" rel="noopener">Abrir aparte</a></span></div>
     <div id="bV" class="empty">Pega la URL de Starvios en Ajustes.</div>
-  </section>
-<section class="pane" id="pA">
-    <div class="bar"><b class="sv">Actividad Starvios</b><span class="row"><button id="rA">Recargar</button><a id="oA" target="_blank" rel="noopener">Abrir aparte</a></span></div>
-    <div id="bA" class="empty">Cargando…</div>
   </section>
 </main>
 <button id="down">Ir al final ↓</button>
@@ -84,10 +84,10 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
 
   /* vista */
   function mode(m){
-    $("pT").classList.toggle("hide",m==="v"||m==="a");$("pV").classList.toggle("hide",m==="t"||m==="a");$("pA").classList.toggle("hide",m==="t"||m==="v");
-    $("mS").className=m==="s"?"on":"";$("mT").className=m==="t"?"on":"";$("mV").className="sv"+(m==="v"?" on":"");$("mA").className=m==="a"?"on":"";
+    $("pT").classList.toggle("hide",m==="v");$("pV").classList.toggle("hide",m==="t");
+    $("mS").className=m==="s"?"on":"";$("mT").className=m==="t"?"on":"";$("mV").className="sv"+(m==="v"?" on":"");
   }
-  $("mS").onclick=function(){mode("s")};$("mT").onclick=function(){mode("t")};$("mV").onclick=function(){mode("v")};$("mA").onclick=function(){mode("a")};
+  $("mS").onclick=function(){mode("s")};$("mT").onclick=function(){mode("t")};$("mV").onclick=function(){mode("v")};
   function setSize(d){size=Math.max(11,Math.min(30,size+d));log.style.fontSize=size+"px";save()}
   $("a1").onclick=function(){setSize(-2)};$("a2").onclick=function(){setSize(2)};
   log.addEventListener("scroll",function(){stick=log.scrollHeight-log.scrollTop-log.clientHeight<60;$("down").style.display=stick?"none":"block"});
@@ -96,6 +96,8 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
   /* mensaje común: {user,color,action,parts:[{t}|{img}]} */
   function show(m){
     var d=document.createElement("div");d.className="m";
+    var tm=document.createElement("span");tm.className="tm";
+    tm.textContent=new Date(m.ts||Date.now()).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});d.appendChild(tm);
     (m.badges||[]).forEach(function(b){var e;
       if(b.src){e=document.createElement("img");e.className="bd";e.src=b.src;e.alt=b.title;e.title=b.title}
       else{e=document.createElement("span");e.className="bt";e.textContent=b.txt;e.title=b.title}
@@ -151,7 +153,7 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
     if(pos<ch.length)parts.push({t:ch.slice(pos).join("")});
     if(tg.bits)parts.unshift({t:"\uD83D\uDC8E "+tg.bits+" bits \u00B7 "});
     badgesFor(tg["room-id"]).then(function(sets){
-      show({user:tg["display-name"]||r[2],color:tg.color,action:action,parts:parts,badges:pickBadges(tg.badges,sets)});
+      show({user:tg["display-name"]||r[2],color:tg.color,action:action,parts:parts,ts:+tg["tmi-sent-ts"],badges:pickBadges(tg.badges,sets)});
     });
   }
 
@@ -179,6 +181,16 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
       .then(function(t){t=t.trim();$("tv").textContent=/^\d+$/.test(t)?"\uD83D\uDC41 "+t:"\uD83D\uDC41 offline"})
       .catch(function(){$("tv").textContent="\uD83D\uDC41 \u2014"});
   }
+  function uptime(){
+    var c=clean(S.tw);if(!c){$("tu").textContent="";return}
+    fetch("https://decapi.me/twitch/uptime/"+c,{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
+      var d=/(\d+)\s*day/.exec(t),h=/(\d+)\s*hour/.exec(t),m=/(\d+)\s*minute/.exec(t),o=[];
+      if(/offline/i.test(t)){$("tu").textContent="\u23F1 offline";return}
+      if(!(d||h||m)){$("tu").textContent=/second/.test(t)?"\u23F1 <1 min":"\u23F1 \u2014";return}
+      if(d)o.push(d[1]+" d");if(h)o.push(h[1]+" h");if(m)o.push(m[1]+" min");
+      $("tu").textContent="\u23F1 "+o.join(" ");
+    }).catch(function(){$("tu").textContent="\u23F1 \u2014"});
+  }
   /* Alertas de Twitch: subs, resubs, regalos y raids */
   var ICON={sub:"\u2B50",resub:"\u2B50",subgift:"\uD83C\uDF81",submysterygift:"\uD83C\uDF81",anonsubgift:"\uD83C\uDF81",giftpaidupgrade:"\uD83C\uDF81",anongiftpaidupgrade:"\uD83C\uDF81",raid:"\uD83D\uDE80"};
   function twNotice(rawTags,userMsg){
@@ -202,21 +214,24 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
     b.className="";b.style.cssText="flex:1;display:flex;min-height:0";b.innerHTML="";
     var f=document.createElement("iframe");f.src=u;f.title="Chat de Starvios";b.appendChild(f);$("oV").href=u;
   }
-  var ACT="https://starvios.com/popout/activity";
-  function loadAct(){
-    var b=$("bA");b.className="";b.style.cssText="flex:1;display:flex;min-height:0";b.innerHTML="";
-    var f=document.createElement("iframe");f.src=ACT;f.title="Actividad de Starvios";b.appendChild(f);$("oA").href=ACT;
-  }
-  $("rA").onclick=loadAct;
+  var OPTS=[["time","Hora de cada mensaje"],["badges","Insignias"],["alerts","Alertas de subs, raids y bits"],["viewers","Espectadores"],["uptime","Tiempo en vivo"]];
+  function opt(k){return !(S.opt&&S.opt[k]===false)}
+  function applyOpts(){OPTS.forEach(function(o){document.body.classList.toggle("no-"+o[0],!opt(o[0]))})}
+  OPTS.forEach(function(o){
+    var l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=opt(o[0]);
+    c.onchange=function(){S.opt=S.opt||{};S.opt[o[0]]=c.checked;save();applyOpts()};
+    l.appendChild(c);l.appendChild(document.createTextNode(o[1]));$("opts").appendChild(l);
+  });
+  applyOpts();
   function clean(v){return (v||"").trim().replace(/^[@#]/,"").replace(/[^A-Za-z0-9_]/g,"").toLowerCase()}
   function loadTw(){
     var c=clean(S.tw);log.innerHTML="";stick=true;
     if(!c){tw.stop=true;if(tw.ws)try{tw.ws.close()}catch(e){}status("Pon tu canal en Ajustes");return}
-    twConnect(c);viewers();
+    twConnect(c);viewers();uptime();
   }
   function wake(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(function(){})}catch(e){}}
   $("save").onclick=function(){S.tw=$("twu").value;S.sv=$("svu").value;save();loadTw();loadSv();wake();$("cfg").open=false};
-  $("clear").onclick=function(){S={tw:"",sv:""};$("twu").value="";$("svu").value="";try{localStorage.removeItem(KEY)}catch(e){}loadTw();loadSv()};
+  $("clear").onclick=function(){S={tw:"",sv:"",opt:S.opt};$("twu").value="";$("svu").value="";try{localStorage.removeItem(KEY)}catch(e){}loadTw();loadSv()};
   $("rV").onclick=loadSv;
   document.addEventListener("visibilitychange",function(){
     if(document.visibilityState!=="visible")return;wake();
@@ -225,7 +240,7 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
   var q=new URLSearchParams(location.search).get("canal");if(q)S.tw=q;
   log.style.fontSize=size+"px";$("twu").value=S.tw;$("svu").value=S.sv;
   if(!S.tw&&!S.sv)$("cfg").open=true;
-  setInterval(viewers,60000);mode("s");loadTw();loadAct();loadSv();wake();
+  setInterval(function(){viewers();uptime()},60000);mode("s");loadTw();loadSv();wake();
   if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
 </script>
