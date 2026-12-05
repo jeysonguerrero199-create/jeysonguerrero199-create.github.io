@@ -35,6 +35,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .alert.raid{background:#3a2412;border-left-color:var(--sv)}
 .alert.gift{background:#10302a;border-left-color:#34d399}
 .alert div{margin-top:2px;color:var(--muted)}
+#pA{flex:.7}
+img.bd{height:1.1em;vertical-align:-0.2em;margin-right:3px}
+.bt{margin-right:3px;font-size:.9em}
 img.e{height:1.5em;vertical-align:middle;margin:-2px 1px}
 iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
 .empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:16px}
@@ -44,7 +47,7 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
 <body>
 <header>
   <div class="row">
-    <button id="mS" class="on">Dividido</button><button id="mT">Twitch</button><button id="mV" class="sv">Starvios</button>
+    <button id="mS" class="on">Dividido</button><button id="mT">Twitch</button><button id="mV" class="sv">Starvios</button><button id="mA">Actividad</button>
     <button id="a1">A-</button><button id="a2">A+</button>
   </div>
   <details id="cfg"><summary>Ajustes</summary>
@@ -58,12 +61,16 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
 </header>
 <main>
   <section class="pane" id="pT">
-    <div class="bar"><b class="tw">Twitch</b><span id="st">Sin conectar</span></div>
+    <div class="bar"><b class="tw">Twitch</b><span id="tv" style="color:var(--muted);font-size:12px"></span><span id="st">Sin conectar</span></div>
     <div id="log"></div>
   </section>
   <section class="pane" id="pV">
     <div class="bar"><b class="sv">Starvios</b><span class="row"><button id="rV">Recargar</button><a id="oV" target="_blank" rel="noopener">Abrir aparte</a></span></div>
     <div id="bV" class="empty">Pega la URL de Starvios en Ajustes.</div>
+  </section>
+<section class="pane" id="pA">
+    <div class="bar"><b class="sv">Actividad Starvios</b><span class="row"><button id="rA">Recargar</button><a id="oA" target="_blank" rel="noopener">Abrir aparte</a></span></div>
+    <div id="bA" class="empty">Cargando…</div>
   </section>
 </main>
 <button id="down">Ir al final ↓</button>
@@ -77,10 +84,10 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
 
   /* vista */
   function mode(m){
-    $("pT").classList.toggle("hide",m==="v");$("pV").classList.toggle("hide",m==="t");
-    $("mS").className=m==="s"?"on":"";$("mT").className=m==="t"?"on":"";$("mV").className="sv"+(m==="v"?" on":"");
+    $("pT").classList.toggle("hide",m==="v"||m==="a");$("pV").classList.toggle("hide",m==="t"||m==="a");$("pA").classList.toggle("hide",m==="t"||m==="v");
+    $("mS").className=m==="s"?"on":"";$("mT").className=m==="t"?"on":"";$("mV").className="sv"+(m==="v"?" on":"");$("mA").className=m==="a"?"on":"";
   }
-  $("mS").onclick=function(){mode("s")};$("mT").onclick=function(){mode("t")};$("mV").onclick=function(){mode("v")};
+  $("mS").onclick=function(){mode("s")};$("mT").onclick=function(){mode("t")};$("mV").onclick=function(){mode("v")};$("mA").onclick=function(){mode("a")};
   function setSize(d){size=Math.max(11,Math.min(30,size+d));log.style.fontSize=size+"px";save()}
   $("a1").onclick=function(){setSize(-2)};$("a2").onclick=function(){setSize(2)};
   log.addEventListener("scroll",function(){stick=log.scrollHeight-log.scrollTop-log.clientHeight<60;$("down").style.display=stick?"none":"block"});
@@ -89,6 +96,10 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
   /* mensaje común: {user,color,action,parts:[{t}|{img}]} */
   function show(m){
     var d=document.createElement("div");d.className="m";
+    (m.badges||[]).forEach(function(b){var e;
+      if(b.src){e=document.createElement("img");e.className="bd";e.src=b.src;e.alt=b.title;e.title=b.title}
+      else{e=document.createElement("span");e.className="bt";e.textContent=b.txt;e.title=b.title}
+      d.appendChild(e)});
     var u=document.createElement("span");u.className="u";u.style.color=m.color||"#bbb";u.textContent=m.user;d.appendChild(u);
     d.appendChild(document.createTextNode(": "));
     var b=document.createElement("span");if(m.action)b.className="me";
@@ -139,9 +150,35 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
     });
     if(pos<ch.length)parts.push({t:ch.slice(pos).join("")});
     if(tg.bits)parts.unshift({t:"\uD83D\uDC8E "+tg.bits+" bits \u00B7 "});
-    show({user:tg["display-name"]||r[2],color:tg.color,action:action,parts:parts});
+    badgesFor(tg["room-id"]).then(function(sets){
+      show({user:tg["display-name"]||r[2],color:tg.color,action:action,parts:parts,badges:pickBadges(tg.badges,sets)});
+    });
   }
 
+  /* Insignias: imágenes públicas de Twitch; si no cargan, símbolos */
+  var BG={g:null,c:{}},FB={broadcaster:"\uD83D\uDCFA",moderator:"\uD83D\uDEE1\uFE0F",vip:"\uD83D\uDC8E",subscriber:"\u2B50",founder:"\u2B50"};
+  function getSets(u){return fetch(u).then(function(r){return r.json()}).then(function(j){return j.badge_sets||{}}).catch(function(){return {}})}
+  function badgesFor(room){
+    if(!BG.g)BG.g=getSets("https://badges.twitch.tv/v1/badges/global/display");
+    if(room&&!BG.c[room])BG.c[room]=getSets("https://badges.twitch.tv/v1/badges/channels/"+room+"/display");
+    return Promise.all([BG.g,room?BG.c[room]:{}]);
+  }
+  function pickBadges(str,sets){
+    var out=[];if(!str)return out;
+    str.split(",").forEach(function(b){
+      var p=b.split("/"),n=p[0],set=sets[1][n]||sets[0][n],ver=set&&set.versions&&set.versions[p[1]];
+      if(ver)out.push({src:ver.image_url_2x||ver.image_url_1x,title:n});
+      else if(FB[n])out.push({txt:FB[n],title:n});
+    });
+    return out;
+  }
+  /* Espectadores de Twitch (servicio público decapi.me, sin cuenta) */
+  function viewers(){
+    var c=clean(S.tw);if(!c){$("tv").textContent="";return}
+    fetch("https://decapi.me/twitch/viewercount/"+c,{cache:"no-store"}).then(function(r){return r.text()})
+      .then(function(t){t=t.trim();$("tv").textContent=/^\d+$/.test(t)?"\uD83D\uDC41 "+t:"\uD83D\uDC41 offline"})
+      .catch(function(){$("tv").textContent="\uD83D\uDC41 \u2014"});
+  }
   /* Alertas de Twitch: subs, resubs, regalos y raids */
   var ICON={sub:"\u2B50",resub:"\u2B50",subgift:"\uD83C\uDF81",submysterygift:"\uD83C\uDF81",anonsubgift:"\uD83C\uDF81",giftpaidupgrade:"\uD83C\uDF81",anongiftpaidupgrade:"\uD83C\uDF81",raid:"\uD83D\uDE80"};
   function twNotice(rawTags,userMsg){
@@ -165,11 +202,17 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
     b.className="";b.style.cssText="flex:1;display:flex;min-height:0";b.innerHTML="";
     var f=document.createElement("iframe");f.src=u;f.title="Chat de Starvios";b.appendChild(f);$("oV").href=u;
   }
+  var ACT="https://starvios.com/popout/activity";
+  function loadAct(){
+    var b=$("bA");b.className="";b.style.cssText="flex:1;display:flex;min-height:0";b.innerHTML="";
+    var f=document.createElement("iframe");f.src=ACT;f.title="Actividad de Starvios";b.appendChild(f);$("oA").href=ACT;
+  }
+  $("rA").onclick=loadAct;
   function clean(v){return (v||"").trim().replace(/^[@#]/,"").replace(/[^A-Za-z0-9_]/g,"").toLowerCase()}
   function loadTw(){
     var c=clean(S.tw);log.innerHTML="";stick=true;
     if(!c){tw.stop=true;if(tw.ws)try{tw.ws.close()}catch(e){}status("Pon tu canal en Ajustes");return}
-    twConnect(c);
+    twConnect(c);viewers();
   }
   function wake(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(function(){})}catch(e){}}
   $("save").onclick=function(){S.tw=$("twu").value;S.sv=$("svu").value;save();loadTw();loadSv();wake();$("cfg").open=false};
@@ -182,7 +225,7 @@ iframe{flex:1;width:100%;border:0;min-height:0;background:#000}
   var q=new URLSearchParams(location.search).get("canal");if(q)S.tw=q;
   log.style.fontSize=size+"px";$("twu").value=S.tw;$("svu").value=S.sv;
   if(!S.tw&&!S.sv)$("cfg").open=true;
-  mode("s");loadTw();loadSv();wake();
+  setInterval(viewers,60000);mode("s");loadTw();loadAct();loadSv();wake();
   if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
 </script>
